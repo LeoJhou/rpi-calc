@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>網狀紅血球校正（RPI）</title>
+<meta name="description" content="用 Hct 與成熟時間校正網狀紅血球百分比，算出 RPI。">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="INMU_KING_2026">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e9eef6,#10151d);--card:light-dark(#fff,#1a212c);--ink:light-dark(#1b2230,#e9edf4);
+--mute:light-dark(#556074,#a3aec0);--line:light-dark(#c5cedc,#3b4658);--f:light-dark(#f1f4f9,#232c39);
+--sub:light-dark(#176b41,#7fdba6);--accent:light-dark(#1f56b3,#9cc0ff);--hi:light-dark(#fbe9c2,#4a3a14);--bad:light-dark(#a8261c,#ffaaa1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:28px 20px 32px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0}
+h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:0 0 6px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.cols+.cols{margin-top:18px}
+section{background:var(--card);border-radius:16px;padding:22px}
+.f{background:var(--f);border-radius:12px;padding:14px 16px;margin-top:12px;font-size:18px}
+h2+.f{margin-top:0}.f h3{margin:0 0 2px}
+.f p{margin:0}.f span{white-space:nowrap}
+.f output{display:block;color:var(--sub);font-weight:600;margin-top:4px;min-height:1.5em}
+.f output.v{color:var(--ink);font-size:17px;min-height:0}.f output:empty{display:none}
+.warn{color:var(--bad)!important}
+.r{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px}
+.r div{background:var(--f);border-radius:12px;padding:10px 16px}.r .hi,.sum{background:var(--hi)}
+.r output{display:block;font-size:36px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.r small{color:var(--mute);font-size:14px}.r .hi small{color:inherit}
+.sum{border-radius:12px;padding:12px 16px}.sum output{display:block;font-size:22px;font-weight:700;line-height:1.35}
+.sum output+output{font-size:16px;font-weight:400;margin-top:4px}.sum output:empty{display:none}
+.in{display:grid;grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:0 12px;margin-bottom:10px}
+.in small,.g3 small{color:var(--mute);font-size:14px;white-space:nowrap}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin-bottom:14px}
+.g3 h3,.g3 .err{grid-column:1/-1}.g3 h3{margin:0}.g3 label{font-size:16px;line-height:1.3}.g3 label small{display:block}
+.g3 input{padding:0 10px;margin-top:3px}
+input[type=text]{width:100%;height:46px;font-family:inherit;font-size:20px;font-weight:600;text-align:right;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[aria-invalid=true]{border-color:var(--bad)!important}
+.err{grid-column:1/-1;color:var(--bad);font-size:15px;margin:2px 0 0}.err:empty{display:none}
+fieldset{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+legend{padding:0;margin-bottom:4px}
+.seg label{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label:has(:checked){border-color:var(--accent);background:var(--f);color:var(--accent)}
+.seg label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+button{font-family:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--accent);cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.b{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#theme{flex:none;background:none}
+.ref{margin-top:18px}.ref p{margin:0 0 8px}.ref table{border-collapse:collapse;width:100%;margin:0 0 14px}
+.ref ul{margin:0 0 14px;padding-left:1.2em}.ref li{margin-bottom:5px}.ref h3{margin-top:14px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:15px}tr.on td{background:var(--hi);font-weight:700}
+td:first-child,th:first-child{padding-left:8px}
+.src{color:var(--mute);font-size:15px;overflow-wrap:anywhere}.ref a{color:var(--accent)}
+footer{color:var(--mute);font-size:14px;margin-top:16px;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between}
+@media(max-width:680px){main{padding:14px 14px 24px}.cols{grid-template-columns:minmax(0,1fr);gap:12px}header{margin-bottom:10px}
+.inp{order:-1}section{padding:14px}.f{font-size:17px;padding:9px 12px;margin-top:8px}.f output{margin-top:1px}h2{font-size:17px;margin-bottom:7px}.in{margin-bottom:7px}
+input[type=text]{height:44px}.r{margin-top:8px;gap:8px}.r div{padding:7px 12px}.r output{font-size:30px}.b{margin-top:10px}.sum output{font-size:20px}}
+.score{border-collapse:collapse;width:100%}.score td:last-child{text-align:right;font-weight:700;color:var(--sub);font-size:19px;padding-right:8px}
+@media(min-width:681px) and (min-height:720px){.inp{position:sticky;top:16px}}
+.err.tip{color:var(--ink)}
+</style>
+<script>try{const t=localStorage.getItem('rpi-calc.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<main>
+<header><h1>網狀紅血球校正（RPI）</h1><button id="theme" type="button">深色</button></header>
+<form id="form" autocomplete="off" novalidate>
+<div class="cols">
+<section aria-label="公式">
+<h2>公式</h2>
+<div class="f"><h3>① 依貧血程度校正</h3><p>校正後網狀紅血球 <span>= 網狀紅血球% ×（Hct ÷ 正常 Hct）</span></p><output id="s1"></output></div>
+<div class="f"><h3>② 再除以成熟時間</h3><p>RPI <span>= 校正後網狀紅血球 ÷ 成熟時間</span></p><output id="s2"></output></div>
+<div class="r"><div>校正後<output id="c"></output><small>%</small></div><div class="hi">RPI<output id="rpi"></output><small>2.5 為界</small></div></div>
+<div class="f"><output id="v" class="v"></output></div>
+</section>
+<section class="inp" aria-label="填數字">
+<h2>填數字</h2>
+<div class="in"><label for="ret">網狀紅血球 <small>%</small></label><input id="ret" type="text" inputmode="decimal" aria-describedby="ret-e" enterkeyhint="next"><p class="err" id="ret-e"></p></div>
+<div class="in"><label for="hct">Hct <small>%</small></label><input id="hct" type="text" inputmode="decimal" aria-describedby="hct-e" enterkeyhint="next"><p class="err" id="hct-e"></p></div>
+<div class="in"><label for="nor">正常 Hct <small>%</small></label><input id="nor" type="text" inputmode="decimal" aria-describedby="nor-e" enterkeyhint="next"><p class="err" id="nor-e"></p></div>
+<div class="b"><button type="button" id="clear">清空</button><button type="button" data-demo="0">帶入例題</button></div>
+</section>
+</div>
+</form>
+<section class="ref">
+<h2>成熟時間</h2>
+<table><thead><tr><th>Hct（%）</th><th>成熟時間（天）</th></tr></thead><tbody id="mr">
+<tr><td>36–45</td><td>1</td></tr><tr><td>26–35</td><td>1.5</td></tr><tr><td>16–25</td><td>2</td></tr><tr><td>15 以下</td><td>2.5</td></tr></tbody></table>
+<p>貧血越重，網狀紅血球越早離開骨髓，在血液裡停留越久，所以要再除一次。Hct 有小數時先四捨五入到整數再查表。</p>
+<h2>判讀</h2>
+<table><thead><tr><th>RPI</th><th>意思</th></tr></thead><tbody>
+<tr><td>≥2.5</td><td>骨髓有在補：想失血或溶血</td></tr><tr><td>&lt;2.5</td><td>骨髓做得不夠：想造血原料、骨髓或 EPO 的問題，或紅血球成熟障礙</td></tr></tbody></table>
+<p>急性失血或溶血剛開始的頭幾天，骨髓還來不及反應，RPI 可以是低的。</p>
+<p>RPI 2–2.5 接近界線。Harrison 內文寫 &gt;2.5 多為溶血、&lt;2 才算增生不足或成熟障礙，落在中間時要看病程與其他檢查。</p>
+<p class="src">公式、成熟時間與界線：Goldman-Cecil 27e Ch.144 Table 144-3（ClinicalKey）；Harrison 19e p.396 Table 77-4、p.398 圖 77-17；例題 9%、Hct 22.5 來自課堂投影片。</p>
+</section>
+<footer><span>填的數字只在這台裝置上計算，不儲存、不傳出。學習用，不能代替臨床判斷。</span><span>V1.0　作者 INMU_KING_2026</span></footer>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const clean=s=>s.normalize('NFKC').trim().replace(',','.');
+const fmt=(x,n=1)=>{const k=10**n,r=Math.round((Math.abs(x)+1e-9)*k)/k;return(x<0&&r?'−':'')+r};
+const put=(id,t,warn)=>{$(id).textContent=t||'';$(id).classList.toggle('warn',!!warn)};
+// 數字和界線四捨五入後看起來一樣時，多留幾位小數，免得畫面寫 30 卻判 <30
+const fc=(x,cuts,n=1)=>{while(n<6&&cuts.some(c=>Math.abs(x-c)>1e-9&&fmt(x,n)===fmt(c,n)))n++;return fmt(x,n)};
+// F：{id:{n:名稱,lo,hi,int:只收整數,hint:(數字)=>單位提示（擋下）,soft:(數字)=>單位提示（照算）}}；run(d)：d[id]={v,t,e,w}
+function tool({key,F,demo,run}){
+  const form=$('form'),ids=Object.keys(F);
+  const read=id=>{const t=clean($(id).value),c=F[id];
+    if(!t)return{};
+    if(!/^(\d+\.?\d*|\.\d+)$/.test(t))return{e:`${c.n} 只能填數字`};
+    const v=+t,h=c.hint&&c.hint(v);
+    if(h)return{e:h};
+    if(v<c.lo||v>c.hi)return{e:`${c.n} 填 ${c.lo}–${c.hi} 之間，請再看一次`};
+    if(c.int&&v%1)return{e:`${c.n} 填整數`};
+    return{v,t:String(v),w:c.soft&&c.soft(v)}};
+  const calc=()=>{const d={};for(const i of ids)d[i]=read(i);run(d);return d};
+  const mark=(id,e,w)=>{$(id+'-e').textContent=e||w||'';$(id+'-e').classList.toggle('tip',!e&&!!w);$(id).setAttribute('aria-invalid',!!e)};
+  const set=v=>{for(const i of ids){$(i).value=v[i]??'';mark(i,'')}
+    for(const r of form.querySelectorAll('input[type=radio]'))r.checked=r.value===(v[r.name]??r.closest('fieldset').dataset.def);
+    calc()};
+  form.addEventListener('input',e=>{const d=calc();if(F[e.target.id]&&!d[e.target.id].e)mark(e.target.id,'')});
+  form.addEventListener('focusout',e=>{if(F[e.target.id]){const r=read(e.target.id);mark(e.target.id,r.e,r.w)}});
+  for(const i of ids)$(i).addEventListener('focus',e=>e.target.select());
+  form.addEventListener('submit',e=>e.preventDefault());
+  form.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!F[e.target.id])return;e.preventDefault();const n=ids[ids.indexOf(e.target.id)+1];n?$(n).focus():e.target.blur()});
+  $('clear').addEventListener('click',()=>{set({});$(ids[0]).focus()});
+  for(const b of document.querySelectorAll('[data-demo]'))b.addEventListener('click',()=>set(demo[b.dataset.demo]));
+  const R=document.documentElement,mq=matchMedia('(prefers-color-scheme:dark)');
+  const dark=()=>R.dataset.theme?R.dataset.theme==='dark':mq.matches;
+  const lab=()=>{$('theme').textContent=dark()?'淺色':'深色';$('theme').setAttribute('aria-label',dark()?'切換成淺色':'切換成深色')};
+  $('theme').addEventListener('click',()=>{const t=dark()?'light':'dark';R.dataset.theme=t;try{t===(mq.matches?'dark':'light')?localStorage.removeItem(key):localStorage.setItem(key,t)}catch(e){}lab()});
+  mq.addEventListener('change',lab);lab();set(demo[0]);
+}
+const radio=n=>document.querySelector(`input[name=${n}]:checked`)?.value;
+const albHint=v=>v>=10&&v<=70?`單位是 g/dL；${v} g/L 要填 ${+(v/10).toFixed(2)}`:'';
+const KEY='rpi-calc.theme';
+const F={ret:{n:'網狀紅血球',lo:0,hi:60},hct:{n:'Hct',lo:5,hi:70,hint:v=>v>0&&v<1?`填百分比；${v} 要填 ${+(v*100).toFixed(1)}`:''},nor:{n:'正常 Hct',lo:35,hi:55}};
+function run(d){const r=d.ret.v,h=d.hct.v,n=d.nor.v,ok=r!=null&&h!=null&&n!=null;
+  const k=h==null?-1:(x=>x>=36?0:x>=26?1:x>=16?2:3)(Math.round(h)),m=[1,1.5,2,2.5][k];
+  [...$('mr').rows].forEach((x,i)=>{x.classList.toggle('on',i===k);i===k?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current')});
+  const c=ok?r*h/n:null,p=ok?c/m:null;
+  const q=ok?fc(c,[2*m,2.5*m],2):'';
+  put('s1',ok?`${r}% ×（${h} ÷ ${n}）= ${q}%`:'填好三格就會算');put('s2',ok?`${q} ÷ ${m} = ${fc(p,[2,2.5],2)}`:'');
+  put('c',ok?q:'—');put('rpi',ok?fc(p,[2,2.5],2):'—');
+  put('v',!ok?'填好數字就會判讀':h>=n?'Hct 沒有低於正常值，不是貧血，RPI 不適用':p>=2.5-1e-9?'≥2.5：骨髓有在補，想失血或溶血':p>=2-1e-9?'<2.5：骨髓做得不夠。2–2.5 接近界線，要看病程與其他檢查':'<2.5：骨髓做得不夠')}
+tool({key:KEY,F,run,demo:[{ret:'9',hct:'22.5',nor:'45'}]});
+}
+</script>
+</body>
+</html>
